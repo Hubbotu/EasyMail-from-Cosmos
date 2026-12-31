@@ -1,7 +1,7 @@
 ## Interface: 11508, 20505, 50503, 120107
 ## Title: EasyMail
 ## Author: Yarko, ZamestoTV
-## Version: 5.2.2
+## Version: 5.4
 ## IconTexture: Interface\AddOns\EasyMail\Images\Mail-Icon
 ## Notes: Mail frame mod that allows the user to select addressees|nfrom a drop-down list and to automatically collect all|nattachments from all mails in the in-box
 ## Notes-deDE: Mail frame mod that allows the user to select addressees|nfrom a drop-down list and to automatically collect all|nattachments from all mails in the in-box
