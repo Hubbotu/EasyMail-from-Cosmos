@@ -1,3 +1,2 @@
 
-if ( GetLocale() == "frFR" ) then
-end
+local L = EasyMail_NewLocale("frFR")

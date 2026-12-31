@@ -102,6 +102,19 @@ StaticPopupDialogs["EASYMAIL_ADDNAMEMSG"] = {
     hideOnEscape = 1
 };
 
+StaticPopupDialogs["EASYMAIL_CLEARHISTORY"] = {
+    text = EASYMAIL_CLEARHISTQUESTION,
+    button1 = YES,
+    button2 = NO,
+    OnAccept = function()
+        EasyMail.ClearHistory();
+    end,
+    timeout = 0,
+    showAlert = 1,
+    exclusive = 1,
+    hideOnEscape = 1
+};
+
 -- Set up saved variables
 EasyMail_SavedVars = {};
 -- Create message history saved variable (Lemmoros)
@@ -383,6 +396,205 @@ function EasyMail.SetupMailUIElements()
             EasyMail.PrintMoney();
         end
     end);
+
+    -- The mail UI can load after login, so apply the settings again
+    if EasyMail_SavedVars.ShowCheckBoxes then
+        EasyMail.SetupElementTooltips();
+        EasyMail.ApplyElements();
+    end
+end
+
+---------------------------------------------------
+-- Settings support
+---------------------------------------------------
+local function SetShown(frame, shown)
+    if frame then
+        if shown then
+            frame:Show();
+        else
+            frame:Hide();
+        end
+    end
+end
+
+-- First character of a UTF-8 string (Cyrillic letters are two bytes)
+function EasyMail.FirstChar(str)
+    local byte = strbyte(str, 1) or 0;
+    local len = (byte >= 240 and 4) or (byte >= 224 and 3) or (byte >= 192 and 2) or 1;
+    return strsub(str, 1, len);
+end
+
+function EasyMail.UpdateCoinNames()
+    if (EasyMail_SavedVars.Language == "auto") then
+        easyMail_Copper = EasyMail.Trim(gsub(COPPER_AMOUNT, "%%d", ""));
+        easyMail_Silver = EasyMail.Trim(gsub(SILVER_AMOUNT, "%%d", ""));
+        easyMail_Gold = EasyMail.Trim(gsub(GOLD_AMOUNT, "%%d", ""));
+    else
+        easyMail_Copper = EASYMAIL_COIN_COPPER;
+        easyMail_Silver = EASYMAIL_COIN_SILVER;
+        easyMail_Gold = EASYMAIL_COIN_GOLD;
+    end
+end
+
+-- Re-apply every string that was copied into a widget or dialog
+function EasyMail.RefreshTexts()
+    StaticPopupDialogs["EASYMAIL_CLEARLIST"].text = EASYMAIL_CLEARQUESTION;
+    StaticPopupDialogs["EASYMAIL_ADDNAME"].text = EASYMAIL_ADDNAMETEXT;
+    StaticPopupDialogs["EASYMAIL_CLEARHISTORY"].text = EASYMAIL_CLEARHISTQUESTION;
+
+    for _, entry in ipairs({ { EasyMail_ForwardButton, EASYMAIL_FORWARDTEXT },
+                             { EasyMail_AttButton, EASYMAIL_ATTBUTTONTEXT } }) do
+        local button, text = entry[1], entry[2];
+        if button then
+            button:SetNormalFontObject(EasyMail_Font("GameFontNormal"));
+            button:SetHighlightFontObject(EasyMail_Font("GameFontHighlight"));
+            button:SetDisabledFontObject(EasyMail_Font("GameFontDisable"));
+            button:SetText(text);
+        end
+    end
+
+    EASYMAIL_L_Sowframe_HistoryFrameboxTitle:SetFontObject(EasyMail_Font("GameFontNormalHuge"));
+    EASYMAIL_L_Sowframe_HistoryFrameboxTitle:SetTextColor(0.5, 0.3, 0.1, 1);
+    EASYMAIL_L_Sowframe_HistoryFrameboxTitle:SetText(EASYMAIL_L_HistoryTitle);
+    EASYMAIL_L_ShowAll(false, "LeftButton");
+
+    EasyMail.UpdateCoinNames();
+    if (EasyMail_MailDropdown) then
+        EasyMail_MailDropdown:Hide();
+    end
+end
+
+function EasyMail.SetLanguage(code)
+    EasyMail_SavedVars.Language = code;
+    EasyMail_ApplyStrings(code);
+    EasyMail.RefreshTexts();
+    EasyMail.OptionsRefresh();
+end
+
+local calendarPoint;
+
+local function ApplyCalendar()
+    if not (EasyMail.isMists and GameTimeFrame) then
+        return;
+    end
+    if (EasyMail_SavedVars.MoveCalendar == "Y") then
+        calendarPoint = calendarPoint or { GameTimeFrame:GetPoint(1) };
+        GameTimeFrame:SetPoint("TOPRIGHT", -1, -24);
+    elseif (calendarPoint) then
+        GameTimeFrame:ClearAllPoints();
+        GameTimeFrame:SetPoint(unpack(calendarPoint));
+    end
+end
+
+local function ApplyInboxLayout(showBoxes)
+    -- mailItemX is only known once the original layout has been saved
+    if not (MailItem1 and mailItemX) then
+        return;
+    end
+    if showBoxes then
+        MailItem1:SetPoint("TOPLEFT", "InboxFrame", "TOPLEFT", 30, -70);
+    else
+        MailItem1:SetPoint("TOPLEFT", "InboxFrame", "TOPLEFT", mailItemX, mailItemY);
+    end
+    for t = 1, INBOXITEMS_TO_DISPLAY or 7 do
+        local item, subject = _G["MailItem" .. t], _G["MailItem" .. t .. "Subject"];
+        if item then
+            item:SetWidth(showBoxes and 288 or mailItemWidth);
+        end
+        if subject then
+            subject:SetWidth(showBoxes and 231 or subjectWidth);
+        end
+        if not showBoxes then
+            SetShown(_G["EasyMail_CheckButton" .. t], false);
+        end
+    end
+end
+
+-- Shows, hides and sizes each element according to the saved settings
+function EasyMail.ApplyElements()
+    local vars = EasyMail_SavedVars;
+    local boxes = vars.ShowCheckBoxes == "Y";
+    local select = boxes and vars.ShowSelectButtons == "Y";
+
+    EasyMail.curListMaxLen = vars.DropRows;
+    attTimeout = vars.AttTimeout;
+
+    EasyMail.HideDropdown(vars.HideDrop == "Y");
+    EasyMail.HideOpenAllButton(vars.OpenAll ~= "Y");
+    EASYMAIL_L_ToggleMoveWindows(vars.MoveHFrame == "Y");
+
+    ApplyInboxLayout(boxes);
+    if not boxes then
+        -- No invisible selections may remain
+        for t = 1, #checkBoxes do
+            checkBoxes[t] = false;
+        end
+    end
+    SetShown(EasyMail_CheckAllButton, select);
+    SetShown(EasyMail_ClearAllButton, select);
+    SetShown(EasyMail_CheckPageButton, select);
+    SetShown(EasyMail_ClearPageButton, select);
+    SetShown(EasyMail_GetAllButton, boxes and vars.ShowGetAll == "Y");
+
+    SetShown(EasyMail_ForwardButton, vars.ShowForward == "Y");
+    SetShown(EasyMail_L_HistoryOpen, vars.ShowHistButton == "Y");
+    SetShown(EasyMail_L_HistoryOpen1, vars.ShowHistButton == "Y");
+
+    if InboxFrame and InboxFrame:IsShown() then
+        EasyMail.InboxUpdate();
+    end
+    if OpenMailFrame and OpenMailFrame:IsShown() then
+        UpdateOpenMail();
+    end
+
+    ApplyCalendar();
+end
+
+function EasyMail.SetupElementTooltips()
+    local function Tip(frame, key, getTitle, getText, anchor)
+        SafeHookScript(frame, "OnEnter", key .. "_TipEnter", function(self)
+            EasyMail_ShowTip(self, anchor, { getTitle(), getText() });
+        end);
+        SafeHookScript(frame, "OnLeave", key .. "_TipLeave", EasyMail_HideTip);
+    end
+
+    Tip(EasyMail_ForwardButton, "Forward",
+        function() return EASYMAIL_FORWARDTEXT end, function() return EASYMAIL_FORWARD_TT end);
+    Tip(EasyMail_AttButton, "Att",
+        function() return EASYMAIL_ATTBUTTONTEXT end, function() return EASYMAIL_ATT_TT end);
+    Tip(EasyMail_MailButton, "Drop",
+        function() return EASYMAIL_SEC_DROPDOWN end, function() return EASYMAIL_DROPBTN_TT end);
+    Tip(EASYMAIL_L_SowframeCloseButton, "HistClose",
+        function() return EASYMAIL_SEC_HISTORY end, function() return EASYMAIL_CLOSE_TT end);
+    for t = 1, INBOXITEMS_TO_DISPLAY or 7 do
+        Tip(_G["EasyMail_CheckButton" .. t], "Check" .. t,
+            function() return EASYMAIL_SEC_SELECT end, function() return EASYMAIL_CHECKBOX_TT end);
+    end
+end
+
+function EasyMail.ClearList()
+    EasyMail_SavedVars[curRealm][curFaction].EasyMailList = {};
+    EasyMail.SortList();
+    EasyMail_MailDropdown:Hide();
+    EasyMail.Print(EASYMAIL_LISTCLEARED);
+end
+
+function EasyMail.ClearHistory()
+    EasyMail.TruncateHistory(0);
+    EASYMAIL_L_ShowAll(false, "LeftButton");
+end
+
+function EasyMail.OpenHistory()
+    EASYMAIL_L_ShowAll(false, "LeftButton");
+    EASYMAIL_L_Sowframe_HistoryFrame:Show();
+    -- Stay above the settings window
+    EASYMAIL_L_Sowframe_HistoryFrame:SetFrameStrata("FULLSCREEN_DIALOG");
+    EASYMAIL_L_Sowframe_HistoryFrame:Raise();
+end
+
+function EasyMail.ResetHistoryPosition()
+    EASYMAIL_L_Sowframe_HistoryFrame:ClearAllPoints();
+    EASYMAIL_L_Sowframe_HistoryFrame:SetPoint("CENTER", 0, 0);
 end
 
 ---------------------------------------------------
@@ -422,6 +634,8 @@ function EasyMail.OnEvent(self, event, ...)
         self:RegisterEvent("PLAYER_GUILD_UPDATE");
 
         EasyMail.SetupOptions();
+        EasyMail_ApplyStrings(EasyMail_SavedVars.Language);
+        EasyMail.RefreshTexts();
 
         -- Hide Open All button
         EasyMail.HideOpenAllButton(EasyMail_SavedVars.OpenAll ~= "Y");
@@ -539,10 +753,6 @@ function EasyMail.OnEvent(self, event, ...)
             EasyMail.SaveAddressee(curPlayer, 1);
         end
 
-        easyMail_Copper = EasyMail.Trim(gsub(COPPER_AMOUNT, "%%d", ""));
-        easyMail_Silver = EasyMail.Trim(gsub(SILVER_AMOUNT, "%%d", ""));
-        easyMail_Gold = EasyMail.Trim(gsub(GOLD_AMOUNT, "%%d", ""));
-
         if (not EasyMail.isRetail and EasyMail.isClassic and MailEditBox and MailEditBox.ScrollBox and MailEditBox.ScrollBox.EditBox) then
             MailEditBox.ScrollBox.EditBox:SetScript("OnEscapePressed", function()
                 MailEditBox.ScrollBox.EditBox:ClearFocus()
@@ -559,15 +769,13 @@ function EasyMail.OnEvent(self, event, ...)
         -- truncate excess history
         EasyMail.TruncateHistory(EasyMail_SavedVars.HistLen)
 
-        -- fix location of calendar button
-        if (EasyMail.isMists and GameTimeFrame) then
-            GameTimeFrame:SetPoint("TOPRIGHT", -1, -24)
-        end
-
         -- fix location of send money radio buttons
         if (EasyMail.isRetail and SendMailSendMoneyButton and SendMailMoney) then
             SendMailSendMoneyButton:SetPoint("TOPLEFT", SendMailMoney, "TOPRIGHT", 25, 12)
         end
+
+        EasyMail.SetupElementTooltips();
+        EasyMail.ApplyElements();
     end
 
     if (event == "ADDON_LOADED" and (arg1 == "Blizzard_MailUI" or arg1 == "Blizzard_MailFrame")) then
@@ -583,9 +791,11 @@ function EasyMail.OnEvent(self, event, ...)
     -- MAIL_SEND_SUCCESS fires when a mail is successfully sent
     if (event == "MAIL_SEND_SUCCESS" and sendingMail) then
         EasyMail.SaveAddressee(currentAddressee);
-        print("|cff40FB40EasyMail|r|cffFCE94F: " .. EASYMAIL_L_MESSAGETO .. " |r|cff9CBADA" .. currentAddressee ..
-                  "|r|cffFCE94F " .. EASYMAIL_L_WSUBJ .. " |r|cff9CBADA\"" .. currenMailSubjectsee .. "\"|r|cffFCE94F " ..
-                  EASYMAIL_L_SENT .. ".|r")
+        if (EasyMail_SavedVars.SentMsg == "Y") then
+            print("|cff40FB40EasyMail|r|cffFCE94F: " .. EASYMAIL_L_MESSAGETO .. " |r|cff9CBADA" .. currentAddressee ..
+                      "|r|cffFCE94F " .. EASYMAIL_L_WSUBJ .. " |r|cff9CBADA\"" .. currenMailSubjectsee .. "\"|r|cffFCE94F " ..
+                      EASYMAIL_L_SENT .. ".|r")
+        end
         if (EasyMail_SavedVars.HistLen > 0) then
             EasyMail_CreateStoreMessage()
         end
@@ -631,6 +841,9 @@ end
 function EasyMail.HideDropdown(hide)
     if not (EasyMail_MailButton and SendMailNameEditBox and SendMailNameEditBoxMiddle) then
         return;
+    end
+    if (EasyMail.addrWidth == 0) then
+        EasyMail.addrWidth = SendMailNameEditBox:GetWidth();
     end
     if (hide) then
         EasyMail_MailButton:Hide();
@@ -790,6 +1003,9 @@ function EasyMail.DropdownUpdate()
         if (index <= #fullList) then
             invisButton = _G["EasyMail_MailDropdownButton" .. t .. "InvisibleButton"];
             buttonText = _G["EasyMail_MailDropdownButton" .. t .. "NormalText"];
+            button:SetNormalFontObject(EasyMail_Font("GameFontHighlightSmallLeft"));
+            button:SetHighlightFontObject(EasyMail_Font("GameFontHighlightSmallLeft"));
+            button:SetDisabledFontObject(EasyMail_Font("GameFontDisableSmallLeft"));
             button:SetText(fullList[index].text or fullList[index].value);
 
             if (fullList[index].noclick) then
@@ -811,6 +1027,11 @@ function EasyMail.DropdownUpdate()
         else
             button:Hide();
         end
+    end
+
+    -- Hide rows left over from a larger row setting
+    for t = EasyMail.curListMaxLen + 1, 15 do
+        _G["EasyMail_MailDropdownButton" .. t]:Hide();
     end
 
     if (not menuResized) then
@@ -1089,6 +1310,12 @@ function EasyMail.AdjustAtt()
     end
     -- Blizzard does not reset the layout without a valid mail, so don't shrink it
     if (InboxFrame.openMailID < 1 or InboxFrame.openMailID > GetInboxNumItems()) then
+        return;
+    end
+
+    -- Leave Blizzard's layout alone when the button is turned off
+    if (EasyMail_SavedVars.ShowAttButton ~= "Y") then
+        EasyMail_AttButton:Hide();
         return;
     end
 
@@ -1486,7 +1713,7 @@ function EasyMail.InboxUpdate()
     for i = 1, itemsPerPage do
         local cb = _G["EasyMail_CheckButton" .. i];
         if cb then
-            if (index <= numItems) then
+            if (index <= numItems and EasyMail_SavedVars.ShowCheckBoxes == "Y") then
                 cb:SetChecked(checkBoxes[index]);
                 cb:Show();
             else
@@ -1625,6 +1852,11 @@ function EasyMail.PrintTotal()
 end
 
 function EasyMail.MoneySubject()
+    if (EasyMail_SavedVars.AutoSubject ~= "Y") then
+        moneySubject = false;
+        return;
+    end
+
     if (moneySubject or SendMailSubjectEditBox:GetText() == "") then
         local copper = MoneyInputFrame_GetCopper(SendMailMoney)
 
@@ -1673,12 +1905,12 @@ function EasyMail.GetShortMoneyString(money)
 
     local copperString = "";
     if (copper > 0) then
-        copperString = copper .. EasyMail.Lower(strsub(easyMail_Copper, 1, 1));
+        copperString = copper .. EasyMail.Lower(EasyMail.FirstChar(easyMail_Copper));
     end
 
     local silverString = "";
     if (silver > 0) then
-        silverString = silver .. EasyMail.Lower(strsub(easyMail_Silver, 1, 1));
+        silverString = silver .. EasyMail.Lower(EasyMail.FirstChar(easyMail_Silver));
         if (copper > 0) then
             silverString = silverString .. " ";
         end
@@ -1686,7 +1918,7 @@ function EasyMail.GetShortMoneyString(money)
 
     local goldString = "";
     if (tonumber(gold) > 0) then
-        goldString = gold .. EasyMail.Lower(strsub(easyMail_Gold, 1, 1));
+        goldString = gold .. EasyMail.Lower(EasyMail.FirstChar(easyMail_Gold));
         if (copper > 0 or silver > 0) then
             goldString = goldString .. " ";
         end
@@ -1710,7 +1942,7 @@ function EasyMail.Tooltip(self)
             GameTooltip:AddLine(" ");
         end
 
-        GameTooltip:AddLine("Mail Text");
+        GameTooltip:AddLine(EASYMAIL_MAILTEXT);
 
         local lines = {strsplit("\n", bodyText)};
         local t;
@@ -2050,7 +2282,7 @@ function EasyMail.Forward()
 end
 
 function EasyMail.OpenBags(self, tabID)
-    if (tabID ~= 1) then
+    if (tabID ~= 1 and EasyMail_SavedVars.OpenBags == "Y") then
         OpenAllBags(MailFrame);
     end
 end
@@ -2135,23 +2367,21 @@ function EASYMAIL_L_ShowAll(open, button)
     end
 end
 
-function EASYMAIL_L_TTLast()
-    GameTooltip:SetOwner(EasyMail_L_HistoryOpen, "ANCHOR_BOTTOMRIGHT");
-    GameTooltip:SetText("|cff40FB40EasyMail|r", nil, nil, nil, nil, 1);
-    local ml = EasyMail_Maillog
-    if table.getn(ml) ~= 0 then
-        GameTooltip:AddLine(("|cffFCE94F" .. EASYMAIL_L_LMS .. "|r\n\n"), 1, 1, 1)
-        GameTooltip:AddDoubleLine(("|cffFCE94F" .. EASYMAIL_L_Date .. "|r"),
-            ("|cff9CBADA" .. date("%Y-%m-%d %H:%M", ml[table.getn(ml)].timestamp)), 1, 1, 1, 1, 1, 1)
-        GameTooltip:AddDoubleLine(("|cffFCE94F" .. EASYMAIL_L_To .. "|r"), ("|cff9CBADA" .. ml[table.getn(ml)].mailto),
-            1, 1, 1, 1, 1, 1)
-        GameTooltip:AddDoubleLine(("|cffFCE94F" .. EASYMAIL_L_From .. "|r"),
-            ("|cff9CBADA" .. ml[table.getn(ml)].creator), 1, 1, 1, 1, 1, 1)
-        GameTooltip:AddDoubleLine(("|cffFCE94F" .. EASYMAIL_L_Subject .. "|r"),
-            ("|cff9CBADA" .. ml[table.getn(ml)].subject), 1, 1, 1, 1, 1, 1)
+function EASYMAIL_L_TTLast(owner)
+    local lines = {"|cff40FB40EasyMail|r"};
+    local last = EasyMail_Maillog[#EasyMail_Maillog];
+    if last then
+        local function Row(label, value)
+            tinsert(lines, {"|cffFCE94F" .. label .. "|r", "|cff9CBADA" .. value});
+        end
+        tinsert(lines, "|cffFCE94F" .. EASYMAIL_L_LMS .. "|r");
+        Row(EASYMAIL_L_Date, date("%Y-%m-%d %H:%M", last.timestamp));
+        Row(EASYMAIL_L_To, last.mailto);
+        Row(EASYMAIL_L_From, last.creator);
+        Row(EASYMAIL_L_Subject, last.subject);
     end
-    GameTooltip:AddLine(("|cffFFD697 \n" .. EASYMAIL_L_OpenList .. "|r"), 1, 1, 1, 1)
-    GameTooltip:Show()
+    tinsert(lines, "|cffFFD697" .. EASYMAIL_L_OpenList .. "|r");
+    EasyMail_ShowTip(owner or EasyMail_L_HistoryOpen, "ANCHOR_BOTTOMRIGHT", lines);
 end
 
 -- slash commands (Lemmoros)

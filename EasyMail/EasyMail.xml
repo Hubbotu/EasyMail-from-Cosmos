@@ -60,7 +60,7 @@
 			<OnLoad>
 				self:Disable();
 			</OnLoad>
-			<OnLeave function="GameTooltip_Hide"/>
+			<OnLeave function="EasyMail_HideTip"/>
 		</Scripts>
 		<HighlightTexture File="Interface\AddOns\EasyMail\Images\ButtonHilite.tga" alphaMode="ADD">
 			<TexCoords left="0" right="0.53125" top="0" bottom="0.53125"/>
@@ -80,8 +80,7 @@
 				EasyMail.CheckAll(true);
 			</OnClick>
 			<OnEnter>
-				GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT");
-				GameTooltip:SetText(EASYMAIL_CHECKALLHELPMSG, nil, nil, nil, nil, 1);
+				EasyMail_ShowTip(self, "ANCHOR_TOPLEFT", { "EasyMail", EASYMAIL_CHECKALLHELPMSG });
 			</OnEnter>
 		</Scripts>
 		<NormalTexture File="Interface\AddOns\EasyMail\Images\CheckAll.tga">
@@ -108,8 +107,7 @@
 				EasyMail.CheckAll(false);
 			</OnClick>
 			<OnEnter>
-				GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT");
-				GameTooltip:SetText(EASYMAIL_CLEARALLHELPMSG, nil, nil, nil, nil, 1);
+				EasyMail_ShowTip(self, "ANCHOR_TOPLEFT", { "EasyMail", EASYMAIL_CLEARALLHELPMSG });
 			</OnEnter>
 		</Scripts>
 		<NormalTexture File="Interface\AddOns\EasyMail\Images\ClearAll.tga">
@@ -136,8 +134,7 @@
 				EasyMail.CheckPage(true);
 			</OnClick>
 			<OnEnter>
-				GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT");
-				GameTooltip:SetText(EASYMAIL_CHECKPAGEHELPMSG, nil, nil, nil, nil, 1);
+				EasyMail_ShowTip(self, "ANCHOR_TOPLEFT", { "EasyMail", EASYMAIL_CHECKPAGEHELPMSG });
 			</OnEnter>
 		</Scripts>
 		<NormalTexture File="Interface\AddOns\EasyMail\Images\CheckPage.tga">
@@ -164,8 +161,7 @@
 				EasyMail.CheckPage(false);
 			</OnClick>
 			<OnEnter>
-				GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT");
-				GameTooltip:SetText(EASYMAIL_CLEARPAGEHELPMSG, nil, nil, nil, nil, 1);
+				EasyMail_ShowTip(self, "ANCHOR_TOPLEFT", { "EasyMail", EASYMAIL_CLEARPAGEHELPMSG });
 			</OnEnter>
 		</Scripts>
 		<NormalTexture File="Interface\AddOns\EasyMail\Images\ClearPage.tga">
@@ -198,10 +194,9 @@
 				EasyMail.GetAll();
 			</OnClick>
 			<OnEnter>
-				GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT");
-				GameTooltip:SetText(EASYMAIL_GETALLHELPMSG, nil, nil, nil, nil, 1);
+				EasyMail_ShowTip(self, "ANCHOR_TOPLEFT", { "EasyMail", EASYMAIL_GETALLHELPMSG });
 			</OnEnter>
-			<OnLeave function="GameTooltip_Hide"/>
+			<OnLeave function="EasyMail_HideTip"/>
 		</Scripts>
 		<NormalTexture File="Interface\AddOns\EasyMail\Images\GetChecked.tga">
 			<TexCoords left="0" right="0.890625" top="0" bottom="0.53125"/>
@@ -466,9 +461,9 @@
                     EASYMAIL_L_ShowAll(true, button)
 			</OnClick>
 			<OnEnter>
-				EASYMAIL_L_TTLast();
+				EASYMAIL_L_TTLast(self);
 			</OnEnter>
-			<OnLeave function="GameTooltip_Hide"/>
+			<OnLeave function="EasyMail_HideTip"/>
 		</Scripts>
 		<NormalTexture File="Interface\AddOns\EasyMail\Images\sentw.tga">
 			<TexCoords left="0" right="0.53125" top="0" bottom="0.53125"/>
@@ -497,9 +492,9 @@
                 EASYMAIL_L_ShowAll(true, button);
 			</OnClick>
 			<OnEnter>
-				EASYMAIL_L_TTLast();
+				EASYMAIL_L_TTLast(self);
 			</OnEnter>
-			<OnLeave function="GameTooltip_Hide"/>
+			<OnLeave function="EasyMail_HideTip"/>
 		</Scripts>
 		<NormalTexture File="Interface\AddOns\EasyMail\Images\sentw.tga">
 			<TexCoords left="0" right="0.53125" top="0" bottom="0.53125"/>
