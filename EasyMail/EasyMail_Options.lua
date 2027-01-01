@@ -256,7 +256,7 @@ StaticPopupDialogs["EASYMAIL_RESETDEFAULTS"] = {
 ---------------------------------------------------
 -- Settings panel widgets
 ---------------------------------------------------
-local panel = CreateFrame("Frame", "EasyMail_OptionsPanel", UIParent);
+local panel = CreateFrame("Frame", "EasyMail_OptionsPanel");
 panel:Hide();
 panel.name = EASYMAIL_ADDONNAME;
 
@@ -490,9 +490,12 @@ end
 ---------------------------------------------------
 -- EasyMail.OptionsRefresh
 ---------------------------------------------------
-function EasyMail.OptionsRefresh()
-	if (not defaultsButton or curRealm == "") then
-		return;
+local function Draw()
+	-- Don't leave the page empty if the login setup did not get this far
+	if (curRealm == "") then
+		EasyMail_SavedVars = EasyMail_SavedVars or {};
+		EasyMail.SetupOptions();
+		EasyMail_ApplyStrings(EasyMail_SavedVars.Language);
 	end
 	Layout();
 
@@ -518,7 +521,22 @@ function EasyMail.OptionsRefresh()
 	end
 end
 
+function EasyMail.OptionsRefresh()
+	if (not defaultsButton) then
+		return;
+	end
+	-- Report drawing errors in chat instead of showing a blank page
+	local ok, err = pcall(Draw);
+	if (not ok) then
+		print("EasyMail settings error: " .. tostring(err));
+	end
+end
+
 
 Build();
 panel:SetScript("OnShow", EasyMail.OptionsRefresh);
 panel.OnRefresh = EasyMail.OptionsRefresh;
+
+-- Register the settings page on load, without waiting for the mail setup
+easymail_options_category = Settings.RegisterCanvasLayoutCategory(panel, panel.name);
+Settings.RegisterAddOnCategory(easymail_options_category);

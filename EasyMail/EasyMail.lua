@@ -8,7 +8,10 @@ EASYMAIL_ADDONNAME = "EasyMail";
 -- wow version
 EasyMail.isClassic = (WOW_PROJECT_ID == WOW_PROJECT_CLASSIC);
 EasyMail.isMists = (WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC);
-EasyMail.isRetail = (WOW_PROJECT_ID == WOW_PROJECT_MAINLINE);
+-- WoW Forever (1.60.x, interface 16xxx) uses the Retail UI and API
+local tocVersion = select(4, GetBuildInfo());
+EasyMail.isForever = (tocVersion >= 16000 and tocVersion < 20000);
+EasyMail.isRetail = (WOW_PROJECT_ID == WOW_PROJECT_MAINLINE) or EasyMail.isForever;
 
 -- List length default and constraints
 EasyMail.minListLen = 8;
@@ -761,10 +764,6 @@ function EasyMail.OnEvent(self, event, ...)
                 MailEditBox.ScrollBox.EditBox:Insert("\n")
             end)
         end
-
-        easymail_options_category = Settings.RegisterCanvasLayoutCategory(EasyMail_OptionsPanel,
-            EasyMail_OptionsPanel.name);
-        Settings.RegisterAddOnCategory(easymail_options_category);
 
         -- truncate excess history
         EasyMail.TruncateHistory(EasyMail_SavedVars.HistLen)
@@ -2288,6 +2287,9 @@ function EasyMail.OpenBags(self, tabID)
 end
 
 function EasyMail.SendMailFrameUpdate()
+    if not (MailEditBox and SendMailHorizontalBarLeft2) then
+        return;
+    end
     MailEditBox:SetSize(MailEditBox:GetWidth(), MailEditBox:GetTop() - SendMailHorizontalBarLeft2:GetTop() + 6)
 end
 
@@ -2334,6 +2336,14 @@ function EasyMail.Print(msg)
 end
 
 -- UI Functions (Lemmoros)
+function EasyMail.OpenSettings()
+    if not easymail_options_category then
+        EasyMail.PrintError("the settings page was not registered.");
+        return;
+    end
+    Settings.OpenToCategory(easymail_options_category:GetID());
+end
+
 function EASYMAIL_L_ShowAll(open, button)
     if button == "LeftButton" then
         local ml = EasyMail_Maillog
@@ -2362,8 +2372,7 @@ function EASYMAIL_L_ShowAll(open, button)
         end
     end
     if button == "RightButton" then
-        SettingsPanel:Open();
-        SettingsPanel:SelectCategory(easymail_options_category, true);
+        EasyMail.OpenSettings();
     end
 end
 
@@ -2401,7 +2410,6 @@ function SlashCmdList.EASYMAIL(msg)
             end
         end
     else
-        SettingsPanel:Open();
-        SettingsPanel:SelectCategory(easymail_options_category, true);
+        EasyMail.OpenSettings();
     end
 end
